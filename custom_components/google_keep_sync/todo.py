@@ -1,6 +1,8 @@
 """Platform for creating to do list entries based on Google Keep lists."""
 
 import logging
+from collections.abc import Callable
+from functools import partial
 
 import gkeepapi
 from homeassistant.components.todo import (
@@ -11,6 +13,7 @@ from homeassistant.components.todo import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
@@ -20,6 +23,12 @@ from homeassistant.util import slugify
 
 from .const import DOMAIN
 from .coordinator import GoogleKeepSyncCoordinator
+from .item_placement import (
+    ItemPlacementError,
+    indent_item,
+    move_item,
+    unindent_item,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -196,6 +205,68 @@ class GoogleKeepTodoListEntity(
             # Resync data with Google Keep
             await self.coordinator.async_refresh()
             _LOGGER.debug("Requested data refresh after move.")
+
+    def _find_item_uid(self, value: str) -> str:
+        """Return the uid of the to-do item with the given uid or name.
+
+        Matches the way todo.update_item does: the first item whose uid or
+        summary is exactly the value. Only items the entity shows are found.
+        """
+        for item in self.todo_items:
+            if item.uid and value in (item.uid, item.summary):
+                return item.uid
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="item_not_found",
+            translation_placeholders={"item": value},
+        )
+
+    async def _async_change_placement(
+        self, change: Callable[[gkeepapi.node.List], None]
+    ) -> None:
+        """Make a move or indent in Google Keep, then refresh from it."""
+        try:
+            await self.api.async_change_list(self._gkeep_list_id, change)
+        except ItemPlacementError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key=err.key,
+                translation_placeholders=err.placeholders,
+            ) from err
+        except Exception as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="keep_update_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+        finally:
+            await self.coordinator.async_refresh()
+
+    async def async_move_item(self, item: str, after: str | None = None) -> None:
+        """Handle the move_item action: reorder an item within its group."""
+        item_uid = self._find_item_uid(item)
+        after_uid = self._find_item_uid(after) if after is not None else None
+        await self._async_change_placement(
+            partial(move_item, item_id=item_uid, after_id=after_uid)
+        )
+
+    async def async_indent_item(self, item: str, under: str | None = None) -> None:
+        """Handle the indent_item action: make an item a sub-item."""
+        item_uid = self._find_item_uid(item)
+        under_uid = self._find_item_uid(under) if under is not None else None
+        await self._async_change_placement(
+            partial(
+                indent_item,
+                item_id=item_uid,
+                under_id=under_uid,
+                is_hidden=self._is_hidden,
+            )
+        )
+
+    async def async_unindent_item(self, item: str) -> None:
+        """Handle the unindent_item action: move a sub-item to the top level."""
+        item_uid = self._find_item_uid(item)
+        await self._async_change_placement(partial(unindent_item, item_id=item_uid))
 
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""

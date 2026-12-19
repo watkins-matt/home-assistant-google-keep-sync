@@ -82,5 +82,68 @@
             "reauth_required": "Omautentisering krävs",
             "integration_not_setup": "Integrationen är inte konfigurerad"
         }
+    },
+    "services": {
+        "move_item": {
+            "name": "Flytta objekt",
+            "description": "Flyttar ett objekt i en Google Keep-lista inom dess grupp. Ett objekt på översta nivån flyttas bland objekten på översta nivån och tar med sig sina underobjekt; ett underobjekt flyttas bland underobjekten till sitt överordnade objekt. Objektet behåller sitt indrag.",
+            "fields": {
+                "item": {
+                    "name": "Objekt",
+                    "description": "Namnet på objektet som ska flyttas. Om flera objekt har samma namn, använd objektets uid."
+                },
+                "after": {
+                    "name": "Efter",
+                    "description": "Namnet eller uid:t på objektet som det ska placeras efter, som måste finnas i samma grupp. Lämna tomt för att flytta objektet överst i sin grupp."
+                }
+            }
+        },
+        "indent_item": {
+            "name": "Dra in objekt",
+            "description": "Drar in ett objekt i en Google Keep-lista under ett objekt på översta nivån, så att det blir det objektets sista underobjekt.",
+            "fields": {
+                "item": {
+                    "name": "Objekt",
+                    "description": "Namnet på objektet som ska dras in. Om flera objekt har samma namn, använd objektets uid."
+                },
+                "under": {
+                    "name": "Under",
+                    "description": "Namnet eller uid:t på objektet på översta nivån som det ska dras in under. Lämna tomt för att dra in det under objektet ovanför, som Google Keep gör."
+                }
+            }
+        },
+        "unindent_item": {
+            "name": "Ta bort indrag för objekt",
+            "description": "Flyttar tillbaka ett underobjekt i en Google Keep-lista till översta nivån, direkt efter underobjekten till dess tidigare överordnade objekt.",
+            "fields": {
+                "item": {
+                    "name": "Objekt",
+                    "description": "Namnet på objektet vars indrag ska tas bort. Om flera objekt har samma namn, använd objektets uid."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "item_not_found": {
+            "message": "Det gick inte att hitta något objekt med namnet eller uid:t \"{item}\" i listan."
+        },
+        "same_item": {
+            "message": "\"{item}\" kan inte flyttas efter eller dras in under sig självt."
+        },
+        "move_different_group": {
+            "message": "Det går inte att flytta \"{item}\" efter \"{after}\": de finns inte i samma grupp. Ett objekt på översta nivån kan bara flyttas efter ett annat objekt på översta nivån, och ett underobjekt bara efter ett underobjekt till samma överordnade objekt."
+        },
+        "indent_under_subitem": {
+            "message": "Det går inte att dra in \"{item}\" under \"{under}\", som självt är ett underobjekt. Google Keep har bara en indragsnivå."
+        },
+        "indent_has_subitems": {
+            "message": "Det går inte att dra in \"{item}\" eftersom det har underobjekt. Ta bort indraget för dem först."
+        },
+        "indent_no_item_above": {
+            "message": "Det går inte att dra in \"{item}\": det ligger överst i listan, så det finns inget objekt ovanför att dra in det under. Google Keep tillåter inte heller detta. Ange objektet i \"Under\" för att dra in det under ett objekt längre ned."
+        },
+        "keep_update_failed": {
+            "message": "Ändringen kunde inte göras i Google Keep: {error}"
+        }
     }
 }

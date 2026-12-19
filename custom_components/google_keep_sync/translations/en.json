@@ -82,5 +82,68 @@
             "reauth_required": "Reauthentication required",
             "integration_not_setup": "Integration not set up"
         }
+    },
+    "services": {
+        "move_item": {
+            "name": "Move item",
+            "description": "Moves an item of a Google Keep list within its group. A top-level item moves among the top-level items and takes its sub-items with it; a sub-item moves among the sub-items of its parent. The item keeps its indentation.",
+            "fields": {
+                "item": {
+                    "name": "Item",
+                    "description": "The name of the item to move. If several items have the same name, use the item's uid."
+                },
+                "after": {
+                    "name": "After",
+                    "description": "The name or uid of the item to place it after, which must be in the same group. Leave empty to move the item to the top of its group."
+                }
+            }
+        },
+        "indent_item": {
+            "name": "Indent item",
+            "description": "Indents an item of a Google Keep list under a top-level item, making it that item's last sub-item.",
+            "fields": {
+                "item": {
+                    "name": "Item",
+                    "description": "The name of the item to indent. If several items have the same name, use the item's uid."
+                },
+                "under": {
+                    "name": "Under",
+                    "description": "The name or uid of the top-level item to indent it under. Leave empty to indent it under the item above it, as Google Keep does."
+                }
+            }
+        },
+        "unindent_item": {
+            "name": "Un-indent item",
+            "description": "Moves a sub-item of a Google Keep list back to the top level, right after its old parent's sub-items.",
+            "fields": {
+                "item": {
+                    "name": "Item",
+                    "description": "The name of the item to un-indent. If several items have the same name, use the item's uid."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "item_not_found": {
+            "message": "Unable to find an item with the name or uid \"{item}\" in the list."
+        },
+        "same_item": {
+            "message": "\"{item}\" can't be moved after or indented under itself."
+        },
+        "move_different_group": {
+            "message": "Unable to move \"{item}\" after \"{after}\": they are not in the same group. A top-level item can only be moved after another top-level item, and a sub-item only after a sub-item of the same parent."
+        },
+        "indent_under_subitem": {
+            "message": "Unable to indent \"{item}\" under \"{under}\", which is a sub-item itself. Google Keep has one level of indentation."
+        },
+        "indent_has_subitems": {
+            "message": "Unable to indent \"{item}\" because it has sub-items. Un-indent those first."
+        },
+        "indent_no_item_above": {
+            "message": "Unable to indent \"{item}\": it is at the top of the list, so there is no item above it to indent it under. Google Keep doesn't allow this either. To indent it under an item further down, name that item in \"Under\"."
+        },
+        "keep_update_failed": {
+            "message": "The change could not be made in Google Keep: {error}"
+        }
     }
 }

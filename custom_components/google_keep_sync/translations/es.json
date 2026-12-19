@@ -82,5 +82,68 @@
             "reauth_required": "Reautenticación necesaria",
             "integration_not_setup": "Integración no configurada"
         }
+    },
+    "services": {
+        "move_item": {
+            "name": "Mover elemento",
+            "description": "Mueve un elemento de una lista de Google Keep dentro de su grupo. Un elemento de nivel superior se mueve entre los elementos de nivel superior y se lleva consigo sus subelementos; un subelemento se mueve entre los subelementos de su elemento principal. El elemento conserva su sangría.",
+            "fields": {
+                "item": {
+                    "name": "Elemento",
+                    "description": "El nombre del elemento que se va a mover. Si varios elementos tienen el mismo nombre, usa el uid del elemento."
+                },
+                "after": {
+                    "name": "Después de",
+                    "description": "El nombre o el uid del elemento tras el que se colocará, que debe estar en el mismo grupo. Déjalo vacío para mover el elemento al principio de su grupo."
+                }
+            }
+        },
+        "indent_item": {
+            "name": "Aplicar sangría a un elemento",
+            "description": "Aplica sangría a un elemento de una lista de Google Keep bajo un elemento de nivel superior, de modo que pasa a ser su último subelemento.",
+            "fields": {
+                "item": {
+                    "name": "Elemento",
+                    "description": "El nombre del elemento al que se aplicará la sangría. Si varios elementos tienen el mismo nombre, usa el uid del elemento."
+                },
+                "under": {
+                    "name": "Bajo",
+                    "description": "El nombre o el uid del elemento de nivel superior bajo el que se colocará. Déjalo vacío para colocarlo bajo el elemento que tiene encima, como hace Google Keep."
+                }
+            }
+        },
+        "unindent_item": {
+            "name": "Quitar la sangría de un elemento",
+            "description": "Devuelve un subelemento de una lista de Google Keep al nivel superior, justo después de los subelementos de su antiguo elemento principal.",
+            "fields": {
+                "item": {
+                    "name": "Elemento",
+                    "description": "El nombre del elemento al que se quitará la sangría. Si varios elementos tienen el mismo nombre, usa el uid del elemento."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "item_not_found": {
+            "message": "No se ha encontrado ningún elemento con el nombre o el uid \"{item}\" en la lista."
+        },
+        "same_item": {
+            "message": "\"{item}\" no se puede mover después de sí mismo ni colocar bajo sí mismo."
+        },
+        "move_different_group": {
+            "message": "No se puede mover \"{item}\" después de \"{after}\": no están en el mismo grupo. Un elemento de nivel superior solo se puede mover después de otro elemento de nivel superior, y un subelemento solo después de un subelemento del mismo elemento principal."
+        },
+        "indent_under_subitem": {
+            "message": "No se puede aplicar sangría a \"{item}\" bajo \"{under}\", que ya es un subelemento. Google Keep tiene un solo nivel de sangría."
+        },
+        "indent_has_subitems": {
+            "message": "No se puede aplicar sangría a \"{item}\" porque tiene subelementos. Quita primero la sangría de estos."
+        },
+        "indent_no_item_above": {
+            "message": "No se puede aplicar sangría a \"{item}\": está al principio de la lista, así que no hay ningún elemento encima bajo el que colocarlo. Google Keep tampoco lo permite. Para colocarlo bajo un elemento que está más abajo, indica ese elemento en \"Bajo\"."
+        },
+        "keep_update_failed": {
+            "message": "No se ha podido hacer el cambio en Google Keep: {error}"
+        }
     }
 }

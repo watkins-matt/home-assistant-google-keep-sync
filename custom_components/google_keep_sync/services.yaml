@@ -1,2 +1,52 @@
 request_sync:
   description: Requests a sync of Google Keep notes. This will update Home Assistant with the latest notes from Google Keep. Note that calling this too frequently will result in a cooldown period, where further request_sync calls will be ignored until the cooldown period has expired.
+
+move_item:
+  target:
+    entity:
+      integration: google_keep_sync
+      domain: todo
+      supported_features:
+        - todo.TodoListEntityFeature.MOVE_TODO_ITEM
+  fields:
+    item:
+      required: true
+      example: "Call the plumber"
+      selector:
+        text:
+    after:
+      example: "Pay the bills"
+      selector:
+        text:
+
+indent_item:
+  target:
+    entity:
+      integration: google_keep_sync
+      domain: todo
+      supported_features:
+        - todo.TodoListEntityFeature.MOVE_TODO_ITEM
+  fields:
+    item:
+      required: true
+      example: "Call the plumber"
+      selector:
+        text:
+    under:
+      example: "Garden"
+      selector:
+        text:
+
+unindent_item:
+  target:
+    entity:
+      integration: google_keep_sync
+      domain: todo
+      supported_features:
+        - todo.TodoListEntityFeature.MOVE_TODO_ITEM
+  fields:
+    item:
+      required: true
+      example: "Call the plumber"
+      selector:
+        text:
