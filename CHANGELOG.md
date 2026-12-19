@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.0](https://github.com/watkins-matt/home-assistant-google-keep-sync/compare/1.2.2...1.3.0) (2026-12-19)
+
+
+### Features
+
+* add move_item, indent_item and unindent_item actions ([#132](https://github.com/watkins-matt/home-assistant-google-keep-sync/issues/132)) ([c3943d3](https://github.com/watkins-matt/home-assistant-google-keep-sync/commit/c3943d3c94769e02561331fea3ba5aa513c4125d))
+* **todo:** expose Keep's indented items as an item_children attribute ([#130](https://github.com/watkins-matt/home-assistant-google-keep-sync/issues/130)) ([ec028c2](https://github.com/watkins-matt/home-assistant-google-keep-sync/commit/ec028c266573269371c9d329609af0be4b10b396))
+
+
+### Bug Fixes
+
+* **config_flow:** keep synced lists selectable in options after they are archived ([a01f164](https://github.com/watkins-matt/home-assistant-google-keep-sync/commit/a01f164013a30f03eead0e893b61d6ae3b06f570))
+
 ## [1.2.2](https://github.com/watkins-matt/home-assistant-google-keep-sync/compare/1.2.1...1.2.2) (2026-11-21)
 
 
