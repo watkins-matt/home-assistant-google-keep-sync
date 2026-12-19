@@ -1206,3 +1206,41 @@ async def test_async_change_list_requires_authentication(google_keep_api, mock_h
 
     with pytest.raises(Exception, match="Not authenticated"):
         await google_keep_api.async_change_list(TEST_LIST_ID, MagicMock())
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "placement"),
+    [
+        ({}, gkeepapi.node.NewListItemPlacementValue.Bottom),
+        ({"at_top": False}, gkeepapi.node.NewListItemPlacementValue.Bottom),
+        ({"at_top": True}, gkeepapi.node.NewListItemPlacementValue.Top),
+    ],
+)
+async def test_async_create_todo_item_placement(
+    google_keep_api, mock_hass, kwargs, placement
+):
+    """Test that a new item is added at the bottom unless the top is asked for."""
+    keep_list = _authenticated_with_list(google_keep_api)
+    keep_list.children = [MagicMock()]
+    keep_list.items = [MagicMock()]
+
+    await google_keep_api.async_create_todo_item(TEST_LIST_ID, "Stamps", **kwargs)
+
+    keep_list.add.assert_called_once_with("Stamps", False, placement)
+
+
+def test_new_item_placement_puts_the_item_first_or_last_in_keep():
+    """Test, on a real Keep list, what the two placements do to the order."""
+    keep_list = gkeepapi.node.List()
+    for text in ("Stamps", "Envelopes"):
+        keep_list.add(text, False, gkeepapi.node.NewListItemPlacementValue.Bottom)
+
+    keep_list.add("Last", False, gkeepapi.node.NewListItemPlacementValue.Bottom)
+    keep_list.add("First", False, gkeepapi.node.NewListItemPlacementValue.Top)
+
+    assert [item.text for item in keep_list.items] == [
+        "First",
+        "Stamps",
+        "Envelopes",
+        "Last",
+    ]

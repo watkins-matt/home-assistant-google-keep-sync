@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import gkeepapi
 import pytest
+import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -118,6 +119,7 @@ async def test_user_form_setup(hass: HomeAssistant, mock_google_keep_api):
         "list_item_case": "no_change",
         "sync_interval": DEFAULT_SYNC_INTERVAL_MINUTES,
         "empty_item_placeholder": "",
+        "new_item_placement": "bottom",
     }
     mock_instance.async_enable_state_persistence.assert_awaited_once()
 
@@ -744,8 +746,13 @@ async def test_options_flow_create_entry(
     )
 
     assert result["type"] == "create_entry"
-    # Result data includes the raw user_input plus empty_item_placeholder default
-    expected_data = {**user_input, "empty_item_placeholder": ""}
+    # Result data includes the raw user_input plus the defaults of the
+    # options that were left out.
+    expected_data = {
+        **user_input,
+        "empty_item_placeholder": "",
+        "new_item_placement": "bottom",
+    }
     assert result["data"] == expected_data
 
 
@@ -913,6 +920,7 @@ async def test_user_form_setup_with_oauth_token(
             "list_item_case": "no_change",
             "sync_interval": DEFAULT_SYNC_INTERVAL_MINUTES,
             "empty_item_placeholder": "",
+            "new_item_placement": "bottom",
         }
 
 
@@ -1526,3 +1534,110 @@ async def test_form_provides_every_placeholder_in_its_text(
     assert used <= set(result["description_placeholders"])
     for name in used:
         assert result["description_placeholders"][name].startswith("https://")
+
+
+OPTIONS_INPUT = {
+    "lists_to_sync": ["list_id_1"],
+    "list_prefix": "",
+    "list_auto_sort": False,
+    "list_item_case": "no_change",
+    "sync_interval": DEFAULT_SYNC_INTERVAL_MINUTES,
+}
+
+
+def _schema_default(result: dict, field: str) -> object:
+    """Return the default a form shows for a field."""
+    key = next(key for key in result["data_schema"].schema if key == field)
+    return key.default()
+
+
+@pytest.mark.parametrize(
+    ("auto_sort", "saved"),
+    [
+        (False, "top"),
+        # Auto-sort decides where every item goes, so the choice is reset.
+        (True, "bottom"),
+    ],
+)
+async def test_options_flow_saves_new_item_placement(
+    hass: HomeAssistant, mock_google_keep_api, mock_config_entry, auto_sort, saved
+):
+    """Test that the options form saves the placement, unless auto-sort is on."""
+    mock_config_entry.add_to_hass(hass)
+    init_result = await hass.config_entries.options.async_init(
+        mock_config_entry.entry_id
+    )
+    assert _schema_default(init_result, "new_item_placement") == "bottom"
+
+    result = await hass.config_entries.options.async_configure(
+        init_result["flow_id"],
+        user_input={
+            **OPTIONS_INPUT,
+            "list_auto_sort": auto_sort,
+            "new_item_placement": "top",
+        },
+    )
+
+    assert result["type"] == "create_entry"
+    # The entities read the config entry's data, which is what gets reset.
+    assert mock_config_entry.data["new_item_placement"] == saved
+
+
+async def test_options_flow_shows_the_saved_new_item_placement(
+    hass: HomeAssistant, mock_google_keep_api, mock_config_entry
+):
+    """Test that the options form starts from the placement that is saved."""
+    mock_config_entry.data = {**mock_config_entry.data, "new_item_placement": "top"}
+    mock_config_entry.add_to_hass(hass)
+
+    init_result = await hass.config_entries.options.async_init(
+        mock_config_entry.entry_id
+    )
+
+    assert _schema_default(init_result, "new_item_placement") == "top"
+
+
+async def test_options_flow_rejects_an_unknown_new_item_placement(
+    hass: HomeAssistant, mock_google_keep_api, mock_config_entry
+):
+    """Test that only bottom and top are accepted."""
+    mock_config_entry.add_to_hass(hass)
+    init_result = await hass.config_entries.options.async_init(
+        mock_config_entry.entry_id
+    )
+
+    with pytest.raises(vol.Invalid):
+        await hass.config_entries.options.async_configure(
+            init_result["flow_id"],
+            user_input={**OPTIONS_INPUT, "new_item_placement": "middle"},
+        )
+
+
+@pytest.mark.parametrize(("auto_sort", "saved"), [(False, "top"), (True, "bottom")])
+async def test_user_form_saves_new_item_placement(
+    hass: HomeAssistant, mock_google_keep_api, auto_sort, saved
+):
+    """Test that the setup form saves the placement, unless auto-sort is on."""
+    token = "aas_et/" + "x" * 216
+    mock_google_keep_api.return_value.token = token
+    initial_form_result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    credentials_form_result = await hass.config_entries.flow.async_configure(
+        initial_form_result["flow_id"],
+        user_input={"username": "testuser@example.com", "token": token},
+    )
+    assert credentials_form_result["step_id"] == "options"
+    assert _schema_default(credentials_form_result, "new_item_placement") == "bottom"
+
+    result = await hass.config_entries.flow.async_configure(
+        credentials_form_result["flow_id"],
+        user_input={
+            **OPTIONS_INPUT,
+            "list_auto_sort": auto_sort,
+            "new_item_placement": "top",
+        },
+    )
+
+    assert result["type"] == "create_entry"
+    assert result["data"]["new_item_placement"] == saved

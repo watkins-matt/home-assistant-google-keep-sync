@@ -322,8 +322,15 @@ class GoogleKeepAPI:
         return wrapper
 
     @authenticated_required
-    async def async_create_todo_item(self, list_id: str, text: str) -> None:
-        """Create a new item in a specified list in Google Keep."""
+    async def async_create_todo_item(
+        self, list_id: str, text: str, at_top: bool = False
+    ) -> None:
+        """Create a new item at the bottom, or the top, of a list in Google Keep."""
+        placement = (
+            gkeepapi.node.NewListItemPlacementValue.Top
+            if at_top
+            else gkeepapi.node.NewListItemPlacementValue.Bottom
+        )
         _LOGGER.debug("Creating new todo item in list %s: %s", list_id, text)
         keep_list = self._keep.get(list_id)
         if keep_list and isinstance(keep_list, gkeepapi.node.List):
@@ -331,7 +338,7 @@ class GoogleKeepAPI:
                 keep_list.add,
                 text,
                 False,
-                gkeepapi.node.NewListItemPlacementValue.Bottom,
+                placement,
             )
             _LOGGER.debug("Successfully created new todo item in list %s", list_id)
             _LOGGER.debug(

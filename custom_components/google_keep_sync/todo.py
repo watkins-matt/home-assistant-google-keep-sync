@@ -21,7 +21,7 @@ from homeassistant.helpers.update_coordinator import (
 )
 from homeassistant.util import slugify
 
-from .const import DOMAIN
+from .const import DOMAIN, NEW_ITEM_PLACEMENT_TOP
 from .coordinator import GoogleKeepSyncCoordinator
 from .item_placement import (
     ItemPlacementError,
@@ -60,6 +60,7 @@ class GoogleKeepTodoListEntity(
         self._gkeep_list_id = gkeep_list.id
         self._auto_sort = auto_sort
         self._empty_item_placeholder = empty_item_placeholder
+        self._new_items_at_top = self._config_new_items_at_top()
         self._attr_name = (
             f"{list_prefix} " if list_prefix else ""
         ) + f"{gkeep_list.title}"
@@ -78,6 +79,14 @@ class GoogleKeepTodoListEntity(
             self._attr_unique_id,
             self.entity_id,
         )
+
+    def _config_new_items_at_top(self) -> bool:
+        """Return whether the options say to add new items at the top.
+
+        Anything but "top", a missing option included, means the bottom.
+        """
+        placement = self.coordinator.config_entry.data.get("new_item_placement")
+        return bool(placement == NEW_ITEM_PLACEMENT_TOP)
 
     def _get_default_entity_id(self, title: str) -> str:
         """Return the entity ID for the given title."""
@@ -166,7 +175,9 @@ class GoogleKeepTodoListEntity(
 
         try:
             # Create the new item in the specified list
-            await self.api.async_create_todo_item(list_id, text)
+            await self.api.async_create_todo_item(
+                list_id, text, at_top=self._new_items_at_top
+            )
             _LOGGER.debug("Successfully created new item '%s' in Google Keep.", text)
 
         except Exception as e:
@@ -278,6 +289,7 @@ class GoogleKeepTodoListEntity(
         self._empty_item_placeholder = self.coordinator.config_entry.data.get(
             "empty_item_placeholder", ""
         )
+        self._new_items_at_top = self._config_new_items_at_top()
 
         # Explicitly set _attr_supported_features to bust HA's
         # CachedProperties cache for supported_features.
