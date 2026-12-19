@@ -13,7 +13,7 @@ entities in your Home Assistant instance.
 
 ## Requirements
 
-The integration requires Home Assistant 2023.11 or later, due to the fact that todo entities were introduced in that version.
+The integration requires Home Assistant 2025.10 or later.
 
 ## Installation
 
@@ -196,6 +196,9 @@ use the built-in services to add, remove and update items from your synchronized
 - `todo.remove_item`
 - `todo.update_item`
 - `google_keep_sync.request_sync`
+- `google_keep_sync.move_item`
+- `google_keep_sync.indent_item`
+- `google_keep_sync.unindent_item`
 
 #### google_keep_sync.request_sync
 
@@ -217,6 +220,59 @@ If you are using the Google Keep website or webapp, you can see the sync progres
 icon in the top right corner of the screen. Once it has finished
 spinning and you see the cloud icon with a checkmark, you can
 safely call the service.
+
+#### Moving and indenting items
+
+Three services change where an item sits in a list, including its place among [nested items](#nested-items). In each of them, an item is given by its name or its uid, matched the same way as in `todo.update_item`: the first item whose name or uid is exactly the given text. If several items have the same name, use the uid, which `todo.get_items` returns.
+
+`google_keep_sync.move_item` reorders an item and keeps its indentation:
+
+```yaml
+action: google_keep_sync.move_item
+target:
+  entity_id: todo.google_keep_chores
+data:
+  item: Call the plumber
+  after: Pay the bills # leave out to move it to the top of its group
+```
+
+- A top-level item moves among the top-level items and takes its sub-items with it.
+- A sub-item moves among the sub-items of its parent.
+- `after` must be in the same group as `item`: another top-level item, or a sub-item of the same parent. Otherwise the call fails. To move an item to another group, use `indent_item` or `unindent_item`.
+
+`google_keep_sync.indent_item` indents an item, like pressing Tab in Keep:
+
+```yaml
+action: google_keep_sync.indent_item
+target:
+  entity_id: todo.google_keep_chores
+data:
+  item: Call the plumber
+  under: Garden # leave out to indent it under the item above it
+```
+
+- With `under`, the item becomes the last sub-item of that item. This also moves a sub-item from one parent to another.
+- Without `under`, the item is indented under the nearest top-level item above it. An item that is already indented is left as it is.
+- Keep has one level of indentation, so the call fails if `under` is a sub-item or if `item` has sub-items of its own.
+
+`google_keep_sync.unindent_item` moves a sub-item back to the top level:
+
+```yaml
+action: google_keep_sync.unindent_item
+target:
+  entity_id: todo.google_keep_chores
+data:
+  item: Call the plumber
+```
+
+- The item is placed right after its old parent's remaining sub-items.
+- An item that isn't indented is left as it is.
+
+Notes:
+
+- A call that can't be carried out, such as one naming an item that isn't in the list, fails with an error message and changes nothing.
+- Like drag-and-drop reordering, these services are not available for a list while [Auto Sort](#auto-sort) is on, since sorting would undo the change.
+- Only items the entity shows can be named. A hidden [empty item](#empty-items) is never used as the parent when `under` is left out.
 
 ## Events
 

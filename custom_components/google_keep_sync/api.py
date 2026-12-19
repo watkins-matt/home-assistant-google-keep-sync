@@ -3,6 +3,7 @@
 import functools
 import logging
 import time
+from collections.abc import Callable
 from enum import StrEnum
 
 import gkeepapi
@@ -31,6 +32,10 @@ class GoogleKeepConnectionError(Exception):
     failure is reported with this error, so it is retried and never treated as
     a reason to ask for a new token.
     """
+
+
+class GoogleKeepListNotFoundError(Exception):
+    """The list to change is no longer in Google Keep."""
 
 
 def _saved_state_store(hass: HomeAssistant, username: str) -> storage.Store:
@@ -523,6 +528,47 @@ class GoogleKeepAPI:
                 await self._hass.async_add_executor_job(self._keep.sync, True)
         else:
             _LOGGER.error("List %s not found in Google Keep", list_id)
+
+    def _change_list(
+        self, list_id: str, change: Callable[[gkeepapi.node.List], None]
+    ) -> None:
+        """Run a change on a list. Blocking; raises if the list is gone."""
+        keep_list = self._keep.get(list_id)
+        if not isinstance(keep_list, gkeepapi.node.List):
+            raise GoogleKeepListNotFoundError(
+                f"List with ID {list_id} not found in Google Keep."
+            )
+        change(keep_list)
+
+    @authenticated_required
+    async def async_change_list(
+        self, list_id: str, change: Callable[[gkeepapi.node.List], None]
+    ) -> None:
+        """Apply a change to a list's items and upload it to Google Keep.
+
+        change is called with the list, in the executor, and modifies its
+        items. Errors it raises, and errors from Google Keep, are passed on:
+        when this returns, the change has been uploaded.
+        """
+        # Pull the latest server state first, so the change is checked and
+        # made against the current items.
+        await self._sync_with_google_keep()
+        await self._hass.async_add_executor_job(self._change_list, list_id, change)
+
+        try:
+            await self._hass.async_add_executor_job(self._keep.sync)
+        except ResyncRequiredException:
+            # A full resync discards local changes, this one included, so
+            # make it again on the fresh state and upload that.
+            _LOGGER.warning(
+                "Resync required while changing list %s, performing a full "
+                "resync and applying the change again",
+                list_id,
+            )
+            await self._hass.async_add_executor_job(self._keep.sync, True)
+            await self._hass.async_add_executor_job(self._change_list, list_id, change)
+            await self._hass.async_add_executor_job(self._keep.sync)
+        _LOGGER.debug("Uploaded a change to list %s", list_id)
 
     @authenticated_required
     async def fetch_all_lists(self) -> list[gkeepapi.node.List]:

@@ -10,6 +10,7 @@ from custom_components.google_keep_sync.api import (
     GoogleKeepAPI,
     GoogleKeepAuthError,
     GoogleKeepConnectionError,
+    GoogleKeepListNotFoundError,
     ListCase,
     async_remove_saved_state,
 )
@@ -1102,3 +1103,106 @@ async def test_authenticated_required_decorator(google_keep_api, mock_hass):
     # Try to call a method with the decorator when not authenticated
     with pytest.raises(Exception, match="Not authenticated with Google Keep"):
         await google_keep_api.async_create_todo_item("list_id", "test item")
+
+
+def _authenticated_with_list(api: GoogleKeepAPI) -> MagicMock:
+    """Mark the API as authenticated and return the list its Keep finds."""
+    api._authenticated = True
+    keep_list = MagicMock(spec=gkeepapi.node.List)
+    api._keep.get.return_value = keep_list
+    return keep_list
+
+
+async def test_async_change_list_applies_and_uploads(google_keep_api, mock_hass):
+    """Test that a change is made on fresh state and then uploaded."""
+    keep_list = _authenticated_with_list(google_keep_api)
+    calls = []
+    google_keep_api._keep.sync.side_effect = lambda *args: calls.append(("sync", args))
+
+    await google_keep_api.async_change_list(
+        TEST_LIST_ID, lambda changed: calls.append(("change", changed))
+    )
+
+    assert calls == [("sync", ()), ("change", keep_list), ("sync", ())]
+
+
+async def test_async_change_list_applies_the_change_again_after_a_resync(
+    google_keep_api, mock_hass
+):
+    """Test that a change dropped by a full resync is made and uploaded again."""
+    _authenticated_with_list(google_keep_api)
+    calls = []
+    outcomes = iter([None, gkeepapi.exception.ResyncRequiredException(), None, None])
+
+    def sync(*args):
+        calls.append(("sync", args))
+        outcome = next(outcomes)
+        if outcome:
+            raise outcome
+
+    google_keep_api._keep.sync.side_effect = sync
+
+    await google_keep_api.async_change_list(
+        TEST_LIST_ID, lambda changed: calls.append("change")
+    )
+
+    assert calls == [
+        ("sync", ()),
+        "change",
+        ("sync", ()),  # refused: a full resync is required
+        ("sync", (True,)),  # the full resync, which discards the change
+        "change",
+        ("sync", ()),
+    ]
+
+
+async def test_async_change_list_raises_if_the_upload_fails_after_a_resync(
+    google_keep_api, mock_hass
+):
+    """Test that a change that can't be uploaded is not reported as made."""
+    _authenticated_with_list(google_keep_api)
+    google_keep_api._keep.sync.side_effect = [
+        None,
+        gkeepapi.exception.ResyncRequiredException(),
+        None,
+        gkeepapi.exception.ResyncRequiredException(),
+    ]
+
+    with pytest.raises(gkeepapi.exception.ResyncRequiredException):
+        await google_keep_api.async_change_list(TEST_LIST_ID, lambda changed: None)
+
+
+async def test_async_change_list_does_not_upload_a_rejected_change(
+    google_keep_api, mock_hass
+):
+    """Test that an error from the change is passed on and nothing is uploaded."""
+    _authenticated_with_list(google_keep_api)
+
+    def change(changed):
+        raise ValueError("not possible")
+
+    with pytest.raises(ValueError, match="not possible"):
+        await google_keep_api.async_change_list(TEST_LIST_ID, change)
+
+    # Only the sync that pulls the latest state ran.
+    assert google_keep_api._keep.sync.call_count == 1
+
+
+async def test_async_change_list_raises_if_the_list_is_gone(google_keep_api, mock_hass):
+    """Test that a list that is no longer in Keep is an error."""
+    google_keep_api._authenticated = True
+    google_keep_api._keep.get.return_value = None
+    change = MagicMock()
+
+    with pytest.raises(GoogleKeepListNotFoundError):
+        await google_keep_api.async_change_list(TEST_LIST_ID, change)
+
+    change.assert_not_called()
+
+
+async def test_async_change_list_requires_authentication(google_keep_api, mock_hass):
+    """Test that a change is refused before the API is authenticated."""
+    google_keep_api._authenticated = False
+
+    with pytest.raises(Exception, match="Not authenticated"):
+        await google_keep_api.async_change_list(TEST_LIST_ID, MagicMock())

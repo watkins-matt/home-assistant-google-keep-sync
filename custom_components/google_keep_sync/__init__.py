@@ -6,10 +6,16 @@ import logging
 import traceback
 from functools import partial
 
+import voluptuous as vol
+from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
+from homeassistant.components.todo import TodoListEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import service
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.util.dt import as_timestamp, utcnow
 
 from .api import GoogleKeepAPI, GoogleKeepConnectionError, async_remove_saved_state
@@ -19,6 +25,35 @@ from .coordinator import GoogleKeepSyncCoordinator
 PLATFORMS: list[Platform] = [Platform.TODO]
 
 _LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+def _blank_as_none(value: str | None) -> str | None:
+    """Treat an empty field, as the UI or a template can send, as left out."""
+    return value or None
+
+
+# An item, given by its name or its uid.
+_ITEM = vol.All(cv.string, vol.Length(min=1))
+_OPTIONAL_ITEM = vol.All(vol.Any(None, cv.string), _blank_as_none)
+
+# The actions that place an item in its list, as the name of the entity
+# method that handles each and the fields it takes.
+PLACEMENT_SERVICES: dict[str, tuple[str, dict[vol.Marker, object]]] = {
+    "move_item": (
+        "async_move_item",
+        {vol.Required("item"): _ITEM, vol.Optional("after"): _OPTIONAL_ITEM},
+    ),
+    "indent_item": (
+        "async_indent_item",
+        {vol.Required("item"): _ITEM, vol.Optional("under"): _OPTIONAL_ITEM},
+    ),
+    "unindent_item": (
+        "async_unindent_item",
+        {vol.Required("item"): _ITEM},
+    ),
+}
 
 
 def _filter_unknown_node_type_warning(record: logging.LogRecord) -> bool:
@@ -54,6 +89,27 @@ async def async_service_request_sync(coordinator: GoogleKeepSyncCoordinator, cal
             "Requesting sync too soon after last update."
             f" Try again in {time_to_next_allowed_update} seconds."
         )
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions that work on a list entity.
+
+    They are registered here, once, and not per config entry, so they exist
+    for as long as the integration is loaded. Auto-sort would undo a move on
+    the next sync, so they need the same feature as drag-to-reorder, which
+    is off while auto-sort is on.
+    """
+    for name, (func, schema) in PLACEMENT_SERVICES.items():
+        service.async_register_platform_entity_service(
+            hass,
+            DOMAIN,
+            name,
+            entity_domain=TODO_DOMAIN,
+            schema=schema,
+            func=func,
+            required_features=[TodoListEntityFeature.MOVE_TODO_ITEM],
+        )
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
