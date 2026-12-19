@@ -185,12 +185,12 @@ Notes:
 - The attribute is not saved by the recorder, so it doesn't add to your database.
 - It is updated on the same schedule as the items (see [How Sync Works](#how-sync-works)).
 
-## Services
+## Actions
 
 As a result of the fact that we are working directly with native todo entities, you can
-use the built-in services to add, remove and update items from your synchronized lists.
+use the built-in actions to add, remove and update items from your synchronized lists.
 
-### Available Services
+### Available Actions
 
 - `todo.add_item`
 - `todo.remove_item`
@@ -202,28 +202,28 @@ use the built-in services to add, remove and update items from your synchronized
 
 #### google_keep_sync.request_sync
 
-This service can be used to trigger a manual sync of all of your lists. This is
+This action can be used to trigger a manual sync of all of your lists. This is
 helpful because you can use it from an automation or script. While you can use also
-use `homeassistant.update_entity` to trigger a sync, that service requires you
-to specify a certain entity id, while this service targets all of your lists.
+use `homeassistant.update_entity` to trigger a sync, that action requires you
+to specify a certain entity id, while this action targets all of your lists.
 
-There is a built in cooldown to ensure that this service is not called
+There is a built in cooldown to ensure that this action is not called
 too frequently. Instead, it will log a warning if you call it too quickly.
 
 Note that in some cases, the Google Keep Android app does not immediately send
-changes you have made to Google's servers. This means that if you call the service
+changes you have made to Google's servers. This means that if you call the action
 right after making the change on the Android app, it may not pick it up. It is
-recommended to add a delay before calling the service if you are trying to capture
+recommended to add a delay before calling the action if you are trying to capture
 changes made on the Android app.
 
 If you are using the Google Keep website or webapp, you can see the sync progress
 icon in the top right corner of the screen. Once it has finished
 spinning and you see the cloud icon with a checkmark, you can
-safely call the service.
+safely call the action.
 
 #### Moving and indenting items
 
-Three services change where an item sits in a list, including its place among [nested items](#nested-items). In each of them, an item is given by its name or its uid, matched the same way as in `todo.update_item`: the first item whose name or uid is exactly the given text. If several items have the same name, use the uid, which `todo.get_items` returns.
+Three actions change where an item sits in a list, including its place among [nested items](#nested-items). In each of them, an item is given by its name or its uid, matched the same way as in `todo.update_item`: the first item whose name or uid is exactly the given text. If several items have the same name, use the uid, which `todo.get_items` returns.
 
 `google_keep_sync.move_item` reorders an item and keeps its indentation:
 
@@ -271,7 +271,7 @@ data:
 Notes:
 
 - A call that can't be carried out, such as one naming an item that isn't in the list, fails with an error message and changes nothing.
-- Like drag-and-drop reordering, these services are not available for a list while [Auto Sort](#auto-sort) is on, since sorting would undo the change.
+- Like drag-and-drop reordering, these actions are not available for a list while [Auto Sort](#auto-sort) is on, since sorting would undo the change.
 - Only items the entity shows can be named. A hidden [empty item](#empty-items) is never used as the parent when `under` is left out.
 
 ## Events
@@ -293,7 +293,7 @@ Below are some examples of how to do this, click to expand.
 
 1.  Install and configure the Anylist plugin
 
-1.  Create an email notify service in Home assistant
+1.  Create an email notify action in Home assistant
 
     1. Have the SMTP server, username and password of the email account you will send from.
 
@@ -338,17 +338,17 @@ Below are some examples of how to do this, click to expand.
         value_template: "{{ list_entity_id == 'todo.google_keep_to_do' }}"
     action:
       # Optional: Send a notification of new item in HA.
-      - service: notify.persistent_notification
+      - action: notify.persistent_notification
         data:
           message: "'{{item_name}}' was just added to the '{{list_name}}' list."
-      # Call Home Assistant Notify service to send item to Trello Board.
-      - service: notify.email_to_trello_todo
+      # Call Home Assistant Notify action to send item to Trello Board.
+      - action: notify.email_to_trello_todo
         data:
           title: "{{item_name}}"
           message:
       # Complete item from google shopping list. Can also call todo.remove_item to delete it from the list.
       # Update entity_id to the id of your google list in Home Assistant.
-      - service: todo.update_item
+      - action: todo.update_item
         target:
           entity_id: todo.google_keep_to_do
         data:
@@ -392,19 +392,19 @@ The same process works for Bring Shopping list or any other integrated list to H
         value_template: "{{ list_entity_id == 'todo.google_keep_shopping_list' }}"
     action:
       # Optional: Send a notification of new item in Home Assistant.
-      - service: notify.persistent_notification
+      - action: notify.persistent_notification
         data:
           message: "'{{item_name}}' was just added to the '{{list_name}}' list."
       # Add new item to your Anylist list
       # Update the entity_id list name to your list in Home Assistant.
-      - service: todo.add_item
+      - action: todo.add_item
         data:
           item: "{{item_name}}"
         target:
           entity_id: todo.anylist_alexa_shopping_list
       # Complete item from google shopping list. Can also call todo.remove_item to delete it from the list
       # Update entity_id to the id of your google list in Home Assistant.
-      - service: todo.update_item
+      - action: todo.update_item
         target:
           entity_id: todo.google_keep_shopping_list
         data:
