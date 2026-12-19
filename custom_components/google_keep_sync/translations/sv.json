@@ -32,7 +32,8 @@
                     "list_auto_sort": "Sortera Listor Automatiskt",
                     "list_item_case": "Ändra versalisering för listobjekt",
                     "sync_interval": "Synkroniseringsintervall",
-                    "empty_item_placeholder": "Platshållare för tomma objekt"
+                    "empty_item_placeholder": "Platshållare för tomma objekt",
+                    "new_item_placement": "Placering av nya objekt"
                 },
                 "data_description": {
                     "lists_to_sync": "Välj vilka listor som ska synkroniseras. Du kan välja flera listor. Arkiverade eller raderade listor visas inte här.",
@@ -40,7 +41,8 @@
                     "list_auto_sort": "Sorterar automatiskt listobjekt alfabetiskt i både Home Assistant och Google Keep. Obs: Om detta aktiveras inaktiveras manuell omsortering av objekt. Inaktivera automatisk sortering om du föredrar att ordna objekt själv.",
                     "list_item_case": "Ändrar alla dina listobjekt till angivet skiftläge. Standard är att inte ändra något. Detta är dubbelriktat, så dina listobjekt i både Home Assistant och Google Keep kommer att ändras.",
                     "sync_interval": "Hur ofta synkronisering med Google Keep sker (1-1440 minuter). Lägre värden ger snabbare uppdateringar men kan orsaka hastighetsbegränsning. Öka detta värde om du upplever synkroniseringsproblem.",
-                    "empty_item_placeholder": "Text som visas för tomma Google Keep-objekt (används som avgränsare). Standard är tomt (inaktiverat), vilket filtrerar bort tomma objekt. Använd unik text som du inte använder för riktiga objekt. Inkompatibel med automatisk sortering."
+                    "empty_item_placeholder": "Text som visas för tomma Google Keep-objekt (används som avgränsare). Standard är tomt (inaktiverat), vilket filtrerar bort tomma objekt. Använd unik text som du inte använder för riktiga objekt. Inkompatibel med automatisk sortering.",
+                    "new_item_placement": "Var ett objekt som du lägger till från Home Assistant placeras i sin lista. Objekt som läggs till i Google Keep följer Keeps egen inställning. Detta har ingen effekt när automatisk sortering är aktiverad, och återställs då till listans slut."
                 }
             },
             "reauth_confirm": {
@@ -63,7 +65,8 @@
                     "list_auto_sort": "Sortera Listor Automatiskt",
                     "list_item_case": "Ändra versalisering för listobjekt",
                     "sync_interval": "Synkroniseringsintervall",
-                    "empty_item_placeholder": "Platshållare för tomma objekt"
+                    "empty_item_placeholder": "Platshållare för tomma objekt",
+                    "new_item_placement": "Placering av nya objekt"
                 },
                 "data_description": {
                     "lists_to_sync": "Välj vilka listor som ska synkroniseras. Du kan välja flera listor. Arkiverade eller raderade listor visas inte här.",
@@ -71,7 +74,8 @@
                     "list_auto_sort": "Sorterar automatiskt listobjekt alfabetiskt i både Home Assistant och Google Keep. Obs: Om detta aktiveras inaktiveras manuell omsortering av objekt. Inaktivera automatisk sortering om du föredrar att ordna objekt själv.",
                     "list_item_case": "Ändrar alla dina listobjekt till angivet skiftläge. Standard är att inte ändra något. Detta är dubbelriktat, så dina listobjekt i både Home Assistant och Google Keep kommer att ändras.",
                     "sync_interval": "Hur ofta synkronisering med Google Keep sker (1-1440 minuter). Lägre värden ger snabbare uppdateringar men kan orsaka hastighetsbegränsning. Öka detta värde om du upplever synkroniseringsproblem.",
-                    "empty_item_placeholder": "Text som visas för tomma Google Keep-objekt (används som avgränsare). Standard är tomt (inaktiverat), vilket filtrerar bort tomma objekt. Använd unik text som du inte använder för riktiga objekt. Inkompatibel med automatisk sortering."
+                    "empty_item_placeholder": "Text som visas för tomma Google Keep-objekt (används som avgränsare). Standard är tomt (inaktiverat), vilket filtrerar bort tomma objekt. Använd unik text som du inte använder för riktiga objekt. Inkompatibel med automatisk sortering.",
+                    "new_item_placement": "Var ett objekt som du lägger till från Home Assistant placeras i sin lista. Objekt som läggs till i Google Keep följer Keeps egen inställning. Detta har ingen effekt när automatisk sortering är aktiverad, och återställs då till listans slut."
                 }
             }
         },
@@ -144,6 +148,14 @@
         },
         "keep_update_failed": {
             "message": "Ändringen kunde inte göras i Google Keep: {error}"
+        }
+    },
+    "selector": {
+        "new_item_placement": {
+            "options": {
+                "bottom": "Sist i listan",
+                "top": "Först i listan"
+            }
         }
     }
 }

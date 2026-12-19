@@ -32,7 +32,8 @@
                     "list_auto_sort": "Ordenar Listas Automáticamente",
                     "list_item_case": "Cambiar mayúsculas de los elementos de la lista",
                     "sync_interval": "Intervalo de Sincronización",
-                    "empty_item_placeholder": "Marcador de Elemento Vacío"
+                    "empty_item_placeholder": "Marcador de Elemento Vacío",
+                    "new_item_placement": "Posición de los Elementos Nuevos"
                 },
                 "data_description": {
                     "lists_to_sync": "Elija qué listas sincronizar. Puede seleccionar varias listas. Las listas archivadas o eliminadas no se muestran aquí.",
@@ -40,7 +41,8 @@
                     "list_auto_sort": "Ordena automáticamente los elementos de la lista alfabéticamente en Home Assistant y Google Keep. Nota: Habilitar esto desactiva el reordenamiento manual de elementos. Desactiva el orden automático si prefieres organizar los elementos tú mismo.",
                     "list_item_case": "Cambia todos los elementos de tu lista a la configuración de mayúsculas especificada. Por defecto no se cambia nada. Este cambio es bidireccional, por lo que los elementos de tu lista en Home Assistant y en Google Keep serán modificados.",
                     "sync_interval": "Con qué frecuencia sincronizar con Google Keep (1-1440 minutos). Valores más bajos proporcionan actualizaciones más rápidas pero pueden causar limitación de velocidad. Aumenta este valor si experimentas problemas de sincronización.",
-                    "empty_item_placeholder": "Texto a mostrar para elementos vacíos de Google Keep (usados como separadores). Por defecto está en blanco (desactivado), lo que filtra los elementos vacíos. Usa texto único que no usarás para elementos reales. Incompatible con ordenación automática."
+                    "empty_item_placeholder": "Texto a mostrar para elementos vacíos de Google Keep (usados como separadores). Por defecto está en blanco (desactivado), lo que filtra los elementos vacíos. Usa texto único que no usarás para elementos reales. Incompatible con ordenación automática.",
+                    "new_item_placement": "Dónde se coloca en su lista un elemento que añades desde Home Assistant. Los elementos añadidos en Google Keep siguen la configuración de Keep. No tiene efecto mientras la ordenación automática está activada, y entonces se restablece al final de la lista."
                 }
             },
             "reauth_confirm": {
@@ -63,7 +65,8 @@
                     "list_auto_sort": "Ordenar Listas Automáticamente",
                     "list_item_case": "Cambiar mayúsculas de los elementos de la lista",
                     "sync_interval": "Intervalo de Sincronización",
-                    "empty_item_placeholder": "Marcador de Elemento Vacío"
+                    "empty_item_placeholder": "Marcador de Elemento Vacío",
+                    "new_item_placement": "Posición de los Elementos Nuevos"
                 },
                 "data_description": {
                     "lists_to_sync": "Elija qué listas sincronizar. Puede seleccionar varias listas. Las listas archivadas o eliminadas no se muestran aquí.",
@@ -71,7 +74,8 @@
                     "list_auto_sort": "Ordena automáticamente los elementos de la lista alfabéticamente en Home Assistant y Google Keep. Nota: Habilitar esto desactiva el reordenamiento manual de elementos. Desactiva el orden automático si prefieres organizar los elementos tú mismo.",
                     "list_item_case": "Cambia todos los elementos de tu lista a la configuración de mayúsculas especificada. Por defecto no se cambia nada. Este cambio es bidireccional, por lo que los elementos de tu lista en Home Assistant y en Google Keep serán modificados.",
                     "sync_interval": "Con qué frecuencia sincronizar con Google Keep (1-1440 minutos). Valores más bajos proporcionan actualizaciones más rápidas pero pueden causar limitación de velocidad. Aumenta este valor si experimentas problemas de sincronización.",
-                    "empty_item_placeholder": "Texto a mostrar para elementos vacíos de Google Keep (usados como separadores). Por defecto está en blanco (desactivado), lo que filtra los elementos vacíos. Usa texto único que no usarás para elementos reales. Incompatible con ordenación automática."
+                    "empty_item_placeholder": "Texto a mostrar para elementos vacíos de Google Keep (usados como separadores). Por defecto está en blanco (desactivado), lo que filtra los elementos vacíos. Usa texto único que no usarás para elementos reales. Incompatible con ordenación automática.",
+                    "new_item_placement": "Dónde se coloca en su lista un elemento que añades desde Home Assistant. Los elementos añadidos en Google Keep siguen la configuración de Keep. No tiene efecto mientras la ordenación automática está activada, y entonces se restablece al final de la lista."
                 }
             }
         },
@@ -144,6 +148,14 @@
         },
         "keep_update_failed": {
             "message": "No se ha podido hacer el cambio en Google Keep: {error}"
+        }
+    },
+    "selector": {
+        "new_item_placement": {
+            "options": {
+                "bottom": "Al final de la lista",
+                "top": "Al principio de la lista"
+            }
         }
     }
 }

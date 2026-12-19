@@ -115,6 +115,13 @@ The integration offers two approaches to organizing your list items:
 
 By default, you can drag and drop items in the Home Assistant UI to reorder them. Changes are synced to Google Keep, so your custom order is preserved across both platforms.
 
+### New Item Placement
+
+Items you add from Home Assistant go to the bottom of the list by default. To add them to the top instead, set **New Item Placement** to **Top of the list** in the integration options.
+
+- This applies to items added from Home Assistant, in all of your synced lists. Items added in Google Keep follow Keep's own setting.
+- It has no effect while [Auto Sort](#auto-sort) is on, since sorting decides where every item goes. Turning auto sort on resets it to the bottom.
+
 ### Auto Sort
 
 If you prefer alphabetical organization, enable **Automatically Sort Lists** in the integration options. When enabled:

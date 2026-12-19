@@ -15,10 +15,13 @@ from homeassistant.helpers import selector
 
 from .api import GoogleKeepAPI, GoogleKeepConnectionError, ListCase
 from .const import (
+    DEFAULT_NEW_ITEM_PLACEMENT,
     DEFAULT_SYNC_INTERVAL_MINUTES,
     DOMAIN,
     MAX_SYNC_INTERVAL_MINUTES,
     MIN_SYNC_INTERVAL_MINUTES,
+    NEW_ITEM_PLACEMENT_BOTTOM,
+    NEW_ITEM_PLACEMENT_TOP,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,6 +48,27 @@ SCHEMA_REAUTH = vol.Schema(
         vol.Required("token"): str,
     }
 )
+
+# The labels are the selector.new_item_placement.options strings.
+NEW_ITEM_PLACEMENT_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=[NEW_ITEM_PLACEMENT_BOTTOM, NEW_ITEM_PLACEMENT_TOP],
+        translation_key="new_item_placement",
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
+
+
+def _new_item_placement(user_input: dict[str, Any], auto_sort: bool) -> str:
+    """Return the placement to save for items added from Home Assistant.
+
+    Auto-sort decides where every item goes, so the choice is reset to the
+    default while it is on.
+    """
+    if auto_sort:
+        return DEFAULT_NEW_ITEM_PLACEMENT
+    return user_input.get("new_item_placement", DEFAULT_NEW_ITEM_PLACEMENT)
+
 
 CHOICES_LIST_CASE = {
     "no_change": "Do not change",
@@ -91,6 +115,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     "sync_interval", DEFAULT_SYNC_INTERVAL_MINUTES
                 ),
                 "empty_item_placeholder": placeholder,
+                "new_item_placement": _new_item_placement(user_input, auto_sort),
             }
             self.hass.config_entries.async_update_entry(
                 self.config_entry, data=updated_data
@@ -169,6 +194,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         empty_item_placeholder = self.config_entry.data.get(
             "empty_item_placeholder", ""
         )
+        new_item_placement = self.config_entry.data.get(
+            "new_item_placement", DEFAULT_NEW_ITEM_PLACEMENT
+        )
 
         # Create a set of existing_lists for quick lookup
         existing_list_set = set(existing_lists)
@@ -211,6 +239,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     ),
                     vol.Optional("list_prefix", default=list_prefix): str,
                     vol.Optional("list_auto_sort", default=auto_sort): bool,
+                    vol.Optional(
+                        "new_item_placement", default=new_item_placement
+                    ): NEW_ITEM_PLACEMENT_SELECTOR,
                     vol.Optional(
                         "sync_interval", default=sync_interval
                     ): selector.NumberSelector(
@@ -446,6 +477,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
                     "sync_interval", DEFAULT_SYNC_INTERVAL_MINUTES
                 ),
                 "empty_item_placeholder": placeholder,
+                "new_item_placement": _new_item_placement(user_input, auto_sort),
             }
             _LOGGER.info(
                 "Creating config entry for user %s", self.user_data["username"]
@@ -472,6 +504,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
             "sync_interval", DEFAULT_SYNC_INTERVAL_MINUTES
         )
         empty_item_placeholder = self.user_data.get("empty_item_placeholder", "")
+        new_item_placement = self.user_data.get(
+            "new_item_placement", DEFAULT_NEW_ITEM_PLACEMENT
+        )
 
         try:
             # Fetch all lists from Google Keep to display as options
@@ -534,6 +569,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
                     ),
                     vol.Optional("list_prefix", default=list_prefix): str,
                     vol.Optional("list_auto_sort", default=auto_sort): bool,
+                    vol.Optional(
+                        "new_item_placement", default=new_item_placement
+                    ): NEW_ITEM_PLACEMENT_SELECTOR,
                     vol.Optional(
                         "sync_interval", default=sync_interval
                     ): selector.NumberSelector(

@@ -46,6 +46,8 @@ def mock_coordinator():
     """Return a mocked update coordinator."""
     coordinator = AsyncMock()
     coordinator.data = [{"id": "grocery_list", "title": "Grocery List", "items": []}]
+    # A real dict, so entities reading their options get defaults, not mocks.
+    coordinator.config_entry.data = {}
     return coordinator
 
 
@@ -78,7 +80,7 @@ async def test_create_todo_item(hass: HomeAssistant, mock_api, mock_coordinator)
 
     # Side effect to simulate adding item to Google Keep list
     # when mock_api.async_create_todo_item is called
-    def async_create_todo_item_side_effect(list_id, text):
+    def async_create_todo_item_side_effect(list_id, text, at_top=False):
         if list_id == "grocery_list":
             new_item = MagicMock()
             new_item.text = text
@@ -99,7 +101,9 @@ async def test_create_todo_item(hass: HomeAssistant, mock_api, mock_coordinator)
     await entity.async_create_todo_item(TodoItem(summary="Milk"))
 
     # Ensure the proper methods were called
-    mock_api.async_create_todo_item.assert_called_once_with("grocery_list", "Milk")
+    mock_api.async_create_todo_item.assert_called_once_with(
+        "grocery_list", "Milk", at_top=False
+    )
     mock_coordinator.async_refresh.assert_called_once()
 
     # Assertions to ensure the item is correctly added
@@ -541,7 +545,9 @@ async def test_create_placeholder_item_syncs_as_empty(mock_api, mock_coordinator
     await entity.async_create_todo_item(TodoItem(summary="---"))
 
     # Verify API was called with empty string
-    mock_api.async_create_todo_item.assert_called_once_with("test_list", "")
+    mock_api.async_create_todo_item.assert_called_once_with(
+        "test_list", "", at_top=False
+    )
 
 
 async def test_create_non_placeholder_item_syncs_normally(mock_api, mock_coordinator):
@@ -563,7 +569,9 @@ async def test_create_non_placeholder_item_syncs_normally(mock_api, mock_coordin
     await entity.async_create_todo_item(TodoItem(summary="Buy Eggs"))
 
     # Verify API was called with actual text
-    mock_api.async_create_todo_item.assert_called_once_with("test_list", "Buy Eggs")
+    mock_api.async_create_todo_item.assert_called_once_with(
+        "test_list", "Buy Eggs", at_top=False
+    )
 
 
 async def test_update_to_placeholder_syncs_as_empty(mock_api, mock_coordinator):
@@ -637,7 +645,9 @@ async def test_placeholder_disabled_create_does_not_convert(mock_api, mock_coord
     await entity.async_create_todo_item(TodoItem(summary="---"))
 
     # Verify API was called with the literal text (not converted to empty)
-    mock_api.async_create_todo_item.assert_called_once_with("test_list", "---")
+    mock_api.async_create_todo_item.assert_called_once_with(
+        "test_list", "---", at_top=False
+    )
 
 
 async def test_placeholder_disabled_when_auto_sort_enabled(mock_api, mock_coordinator):
@@ -683,7 +693,9 @@ async def test_create_with_auto_sort_does_not_convert_placeholder(
     await entity.async_create_todo_item(TodoItem(summary="---"))
 
     # Verify API was called with literal text (not converted due to auto_sort)
-    mock_api.async_create_todo_item.assert_called_once_with("test_list", "---")
+    mock_api.async_create_todo_item.assert_called_once_with(
+        "test_list", "---", at_top=False
+    )
 
 
 async def test_handle_coordinator_update_syncs_auto_sort(
@@ -981,3 +993,49 @@ async def test_item_children_is_in_the_state_but_not_recorded(
         items["Garden"].id: [items["Water the tomatoes"].id]
     }
     assert "item_children" in state.state_info["unrecorded_attributes"]
+
+
+@pytest.mark.parametrize(
+    ("data", "at_top"),
+    [
+        ({}, False),
+        ({"new_item_placement": "bottom"}, False),
+        ({"new_item_placement": "top"}, True),
+    ],
+)
+async def test_create_todo_item_uses_the_new_item_placement(mock_api, data, at_top):
+    """Test that the entity adds items where the option says, bottom by default."""
+    coordinator = MagicMock()
+    coordinator.api = mock_api
+    coordinator.async_refresh = AsyncMock()
+    coordinator.config_entry.data = data
+    keep_list = MagicMock(id="chores", title="Chores", items=[])
+
+    entity = GoogleKeepTodoListEntity(coordinator, keep_list, "")
+    await entity.async_create_todo_item(TodoItem(summary="Stamps"))
+
+    mock_api.async_create_todo_item.assert_called_once_with(
+        "chores", "Stamps", at_top=at_top
+    )
+
+
+@pytest.mark.parametrize("placement", ["bottom", "top"])
+async def test_new_item_placement_follows_the_config_entry(mock_api, placement):
+    """Test that a coordinator update picks up a changed placement option."""
+    other = "top" if placement == "bottom" else "bottom"
+    coordinator = MagicMock()
+    coordinator.api = mock_api
+    coordinator.async_refresh = AsyncMock()
+    coordinator.data = []
+    coordinator.config_entry.data = {"new_item_placement": other}
+    keep_list = MagicMock(id="chores", title="Chores", items=[])
+    entity = GoogleKeepTodoListEntity(coordinator, keep_list, "")
+    entity.async_write_ha_state = MagicMock()
+
+    coordinator.config_entry.data = {"new_item_placement": placement}
+    entity._handle_coordinator_update()
+    await entity.async_create_todo_item(TodoItem(summary="Stamps"))
+
+    mock_api.async_create_todo_item.assert_called_once_with(
+        "chores", "Stamps", at_top=placement == "top"
+    )
