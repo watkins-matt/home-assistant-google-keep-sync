@@ -23,6 +23,8 @@ from .coordinator import GoogleKeepSyncCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
+ATTR_ITEM_CHILDREN = "item_children"
+
 
 class GoogleKeepTodoListEntity(
     CoordinatorEntity[GoogleKeepSyncCoordinator], TodoListEntity
@@ -30,6 +32,9 @@ class GoogleKeepTodoListEntity(
     """A To-do List representation of a Google Keep List."""
 
     _attr_has_entity_name = True
+    # The map changes with every indent and grows with the list, so keep it
+    # out of the recorder's history.
+    _unrecorded_attributes = frozenset({ATTR_ITEM_CHILDREN})
 
     def __init__(
         self,
@@ -223,6 +228,42 @@ class GoogleKeepTodoListEntity(
                     self._attr_name = new_name
                 break
         super()._handle_coordinator_update()
+
+    def _is_hidden(self, item: gkeepapi.node.ListItem) -> bool:
+        """Return whether an item is left out of the entity's to-do items.
+
+        Empty items are hidden unless the placeholder is enabled. The
+        placeholder is disabled when auto-sort is on or its text is empty.
+        """
+        if item.text and item.text.strip():
+            return False
+        return self._auto_sort or not self._empty_item_placeholder.strip()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, dict[str, list[str]]]:
+        """Return which items are indented under which in Google Keep.
+
+        Home Assistant to-do items have no parent field, so the nesting is
+        exposed as a map from each parent's uid to the uids of the items
+        indented under it, in list order. Only items the entity shows are
+        included, on both sides of the map.
+        """
+        visible: set[str] = set()
+        children: dict[str, list[str]] = {}
+        for item in self._gkeep_list.items:
+            if self._is_hidden(item):
+                continue
+            visible.add(item.id)
+            if item.parent_item is not None:
+                children.setdefault(item.parent_item.id, []).append(item.id)
+
+        return {
+            ATTR_ITEM_CHILDREN: {
+                parent_uid: child_uids
+                for parent_uid, child_uids in children.items()
+                if parent_uid in visible
+            }
+        }
 
     @property
     def todo_items(self) -> list[TodoItem]:

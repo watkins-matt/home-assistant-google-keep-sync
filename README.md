@@ -139,6 +139,52 @@ If you use empty items as separators in Google Keep, you can enable the **Empty 
 
 **Note:** This feature is incompatible with auto-sort. When auto-sort is enabled, the placeholder option is automatically disabled since empty items would sort to the top of the list.
 
+## Nested Items
+
+Google Keep lets you indent an item under another one, for example to group chores by area:
+
+```
+☐ Garden
+    ☐ Mow the lawn
+    ☐ Water the tomatoes
+☐ Garage
+    ☐ Sort the recycling
+```
+
+Home Assistant to-do items are a flat list with no parent, so the to-do list shows all five items at the same level, in Keep's order. To keep the grouping available, each list entity has a read-only `item_children` attribute that maps the uid of every item that has sub-items to the uids of those sub-items, in list order:
+
+```yaml
+item_children:
+  <uid of Garden>:
+    - <uid of Mow the lawn>
+    - <uid of Water the tomatoes>
+  <uid of Garage>:
+    - <uid of Sort the recycling>
+```
+
+Items without sub-items are not in the map, and the map is empty for a list with no indented items. The uids are the ones `todo.get_items` returns, so a template can tell which items belong under which. This lists the items under "Garden":
+
+```yaml
+action: todo.get_items
+target:
+  entity_id: todo.google_keep_chores
+response_variable: lists
+```
+
+```jinja
+{% set items = lists['todo.google_keep_chores']['items'] %}
+{% set children = state_attr('todo.google_keep_chores', 'item_children') %}
+{% set garden = items | selectattr('summary', 'eq', 'Garden') | map(attribute='uid') | first %}
+{{ items | selectattr('uid', 'in', children.get(garden, [])) | map(attribute='summary') | list }}
+```
+
+Notes:
+
+- Keep has one level of indentation, so a sub-item never has sub-items of its own.
+- The map only names items the entity shows. An [empty item](#empty-items) that is hidden is left out, and so are the items indented under it.
+- The attribute is not saved by the recorder, so it doesn't add to your database.
+- It is updated on the same schedule as the items (see [How Sync Works](#how-sync-works)).
+
 ## Services
 
 As a result of the fact that we are working directly with native todo entities, you can

@@ -2,13 +2,16 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import gkeepapi
 import pytest
+from gkeepapi.node import ListItem
 from homeassistant.components.todo import (
     TodoItem,
     TodoItemStatus,
     TodoListEntityFeature,
 )
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import MockEntityPlatform
 
 from custom_components.google_keep_sync.const import DOMAIN
 from custom_components.google_keep_sync.todo import (
@@ -832,3 +835,149 @@ async def test_entity_id_generation_sanitizes_title(
     entity = GoogleKeepTodoListEntity(mock_coordinator, dummy_list, "")
 
     assert entity.entity_id == expected_entity_id
+
+
+def _keep_list(*texts: str) -> tuple[gkeepapi.node.List, dict[str, ListItem]]:
+    """Build a real Keep list with one top-level item per text, in order."""
+    keep_list = gkeepapi.node.List()
+    keep_list.title = "Chores"
+    items = {
+        text: keep_list.add(text, False, gkeepapi.node.NewListItemPlacementValue.Bottom)
+        for text in texts
+    }
+    return keep_list, items
+
+
+def test_item_children_maps_parents_to_their_indented_items(mock_coordinator):
+    """Test that each parent's uid is mapped to its sub-items' uids, in order."""
+    keep_list, items = _keep_list(
+        "Garden", "Mow the lawn", "Water the tomatoes", "Garage", "Sort the recycling"
+    )
+    # Indent in the opposite order to show the map follows the list's order.
+    items["Garden"].indent(items["Water the tomatoes"])
+    items["Garden"].indent(items["Mow the lawn"])
+    items["Garage"].indent(items["Sort the recycling"])
+
+    entity = GoogleKeepTodoListEntity(mock_coordinator, keep_list, "")
+
+    assert entity.extra_state_attributes == {
+        "item_children": {
+            items["Garden"].id: [
+                items["Mow the lawn"].id,
+                items["Water the tomatoes"].id,
+            ],
+            items["Garage"].id: [items["Sort the recycling"].id],
+        }
+    }
+    # The to-do items themselves stay a flat list, in Keep's order.
+    assert [item.summary for item in entity.todo_items] == [
+        "Garden",
+        "Mow the lawn",
+        "Water the tomatoes",
+        "Garage",
+        "Sort the recycling",
+    ]
+
+
+def test_item_children_is_empty_without_indented_items(mock_coordinator):
+    """Test that the attribute is present, and empty, for a flat list."""
+    keep_list, _ = _keep_list("Call the plumber", "Pay the bills")
+
+    entity = GoogleKeepTodoListEntity(mock_coordinator, keep_list, "")
+
+    assert entity.extra_state_attributes == {"item_children": {}}
+
+
+def test_item_children_follows_a_dedent(mock_coordinator):
+    """Test that a parent whose last sub-item is un-indented leaves the map."""
+    keep_list, items = _keep_list("Garden", "Water the tomatoes")
+    items["Garden"].indent(items["Water the tomatoes"])
+    entity = GoogleKeepTodoListEntity(mock_coordinator, keep_list, "")
+    assert entity.extra_state_attributes["item_children"]
+
+    items["Garden"].dedent(items["Water the tomatoes"])
+
+    assert entity.extra_state_attributes == {"item_children": {}}
+
+
+def test_item_children_leaves_out_hidden_items(mock_coordinator):
+    """Test that the map only names items the entity shows.
+
+    Empty items are hidden without a placeholder, so neither an empty
+    sub-item nor the sub-items of an empty parent are in the map.
+    """
+    keep_list, items = _keep_list(
+        "Garden", "", "Water the tomatoes", " ", "Sort the recycling"
+    )
+    items["Garden"].indent(items[""])
+    items["Garden"].indent(items["Water the tomatoes"])
+    items[" "].indent(items["Sort the recycling"])
+
+    entity = GoogleKeepTodoListEntity(mock_coordinator, keep_list, "")
+
+    children = entity.extra_state_attributes["item_children"]
+    assert children == {items["Garden"].id: [items["Water the tomatoes"].id]}
+    named = set(children) | {uid for uids in children.values() for uid in uids}
+    assert named <= {item.uid for item in entity.todo_items}
+
+
+def test_item_children_includes_placeholder_items(mock_coordinator):
+    """Test that empty items shown as a placeholder are in the map."""
+    keep_list, items = _keep_list("", "Sort the recycling", "Garden", " ")
+    items[""].indent(items["Sort the recycling"])
+    items["Garden"].indent(items[" "])
+
+    entity = GoogleKeepTodoListEntity(
+        mock_coordinator, keep_list, "", empty_item_placeholder="---"
+    )
+
+    assert entity.extra_state_attributes == {
+        "item_children": {
+            items[""].id: [items["Sort the recycling"].id],
+            items["Garden"].id: [items[" "].id],
+        }
+    }
+
+
+def test_item_children_hides_empty_items_when_auto_sort_disables_placeholder(
+    mock_coordinator,
+):
+    """Test that auto-sort, which turns the placeholder off, hides empty items."""
+    keep_list, items = _keep_list("Garden", "")
+    items["Garden"].indent(items[""])
+
+    entity = GoogleKeepTodoListEntity(
+        mock_coordinator, keep_list, "", auto_sort=True, empty_item_placeholder="---"
+    )
+
+    assert entity.extra_state_attributes == {"item_children": {}}
+
+
+def test_item_children_leaves_out_items_under_a_deleted_parent(mock_coordinator):
+    """Test that an item whose parent is no longer in the list is left out."""
+    keep_list, items = _keep_list("Garden", "Water the tomatoes")
+    items["Garden"].indent(items["Water the tomatoes"])
+    items["Garden"].delete()
+
+    entity = GoogleKeepTodoListEntity(mock_coordinator, keep_list, "")
+
+    assert entity.extra_state_attributes == {"item_children": {}}
+
+
+async def test_item_children_is_in_the_state_but_not_recorded(
+    hass: HomeAssistant,
+):
+    """Test that the state carries the attribute and the recorder skips it."""
+    keep_list, items = _keep_list("Garden", "Water the tomatoes")
+    items["Garden"].indent(items["Water the tomatoes"])
+    entity = GoogleKeepTodoListEntity(MagicMock(), keep_list, "")
+    platform = MockEntityPlatform(hass, domain="todo", platform_name=DOMAIN)
+
+    await platform.async_add_entities([entity])
+
+    state = hass.states.get(entity.entity_id)
+    assert state is not None
+    assert state.attributes["item_children"] == {
+        items["Garden"].id: [items["Water the tomatoes"].id]
+    }
+    assert "item_children" in state.state_info["unrecorded_attributes"]
