@@ -48,6 +48,7 @@ This is a Home Assistant custom integration that provides bidirectional synchron
 | `api.py` | Google Keep API wrapper, authentication, CRUD operations |
 | `coordinator.py` | Data sync orchestration, change detection |
 | `todo.py` | Home Assistant TodoListEntity implementation |
+| `item_placement.py` | Reordering and indenting list items (move/indent/unindent actions) |
 | `config_flow.py` | Setup UI, options flow, validation |
 | `exponential_backoff.py` | Retry decorator for API resilience |
 | `const.py` | Domain name, scan interval constants |
@@ -80,6 +81,7 @@ Auth state is persisted to Home Assistant storage for fast re-authentication on 
 - **CoordinatorEntity**: Entities subscribe to coordinator for automatic updates
 - **Exponential Backoff**: API sync retries with increasing delays
 - **Dynamic Features**: `MOVE_TODO_ITEM` disabled when auto-sort enabled
+- **Entity Actions**: `move_item`, `indent_item` and `unindent_item` are registered once in `async_setup` with `async_register_platform_entity_service` and require `MOVE_TODO_ITEM`. The entity resolves item names to uids, `item_placement.py` validates and makes the change, and `api.async_change_list()` uploads it. Failures raise `ServiceValidationError` (bad request) or `HomeAssistantError` (Keep failed), with messages under `exceptions` in `strings.json`
 
 ---
 
