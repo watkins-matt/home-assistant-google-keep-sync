@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/watkins-matt/home-assistant-google-keep-sync/compare/1.3.0...1.4.0) (2026-12-19)
+
+
+### Features
+
+* add an option to place new items at the top of the list ([#134](https://github.com/watkins-matt/home-assistant-google-keep-sync/issues/134)) ([b98cfd4](https://github.com/watkins-matt/home-assistant-google-keep-sync/commit/b98cfd4288f8848ea27a95463e10e2349da614ef))
+
 ## [1.3.0](https://github.com/watkins-matt/home-assistant-google-keep-sync/compare/1.2.2...1.3.0) (2026-12-19)
 
 
